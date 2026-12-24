@@ -170,7 +170,7 @@ const STEPS = ['場次', '選位', '票種', '餐飲', '電子票'], MAX = 8;
 const FOOD = [['setA', 'A 雙人分享餐', '大爆米花、中杯冷飲兩杯', 170], ['setB', 'B 爆米花獨享餐', '中爆米花、中杯冷飲', 100], ['setC', 'C 熱狗堡套餐', '熱狗堡、中杯冷飲', 100], ['setD', 'D 吉拿棒套餐', '吉拿棒、中杯冷飲', 100], ['popL', '爆米花 大', '85oz，鹹、甜或綜合', 110], ['popM', '爆米花 中', '46oz，鹹、甜或綜合', 70], ['cold', '冷飲 中杯', '可樂、七喜、檸檬茶等，現場選', 40], ['coffee', '美式咖啡', '熱 300ml 或冰 500ml', 60], ['doom', '環球末日套餐', '單人爆米花、飲料與末日博士造型杯，憑票根加購', 299], ['sand', '厄拉科斯流沙杯', '流沙杯與《命運對峙》海報', 339]];
 let S = window.claude?.hot?.data?.S || store.get('book');
 window.claude?.hot?.snapshot?.(() => ({ S }));
-let bookTh = null;
+let bookTh = null, mapSize = null;
 
 function begin(id, d, t, h) { const same = S && S.f === id && S.d === d && S.t === t && S.h === +h && S.step < 4; S = same ? { ...S, step: 1 } : { f: id, d, t, h: +h, seats: [], n: S?.n || 2, tk: {}, food: S && S.step < 4 ? S.food : {}, step: 1 }; if (location.hash === '#book') { book(); scrollTo(0, 0); } else location.hash = 'book'; }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) begin(...b.dataset.go.split('|')); });
@@ -254,7 +254,7 @@ function seats(pane, f, h) {
   const m = h.line.map((row, i) => `<div class="sr">${h.blk.map((full, b) => { const own = row.filter(p => p.b === b), gap = full - own.length, left = b === 0 ? gap : b === h.blk.length - 1 ? 0 : gap >> 1;
     return `${b ? `<i>${i + 1}</i>` : ''}${blank(left)}${own.map(p => btn(i + 1, p.c)).join('')}${blank(gap - left)}`; }).join('')}</div>${i + 1 === h.cross ? '<div class="xa">走道</div>' : ''}`).join('');
   pane.innerHTML = `<div class="view"><div class="th"></div><p><span id="vt" aria-live="polite"></span><span class="mute">示意視角</span></p></div>
-  <div class="pick"><h1 tabindex="-1" style="font-size:1.6rem;margin-right:auto">第 ${h.n} 廳，${h.total} 席</h1><span id="party"></span><button type="button" class="ghost" id="auto">幫我挑</button></div><p class="msg" id="msg" role="status"></p>
+  <div class="pick"><h1 tabindex="-1" style="font-size:1.6rem;margin-right:auto">第 ${h.n} 廳，${h.total} 席</h1><span id="party"></span><button type="button" class="ghost" id="auto">幫我挑</button><button type="button" class="ghost" id="zoom" aria-pressed="false" hidden>放大座位圖</button></div><p class="msg" id="msg" role="status"></p>
   <div class="map"><div class="mapin" style="--g:${h.gap}"><div class="sl">銀幕</div>${m}</div></div>
   <div class="key"><span><i class="st"></i>可選</span><span><i class="st" style="background:var(--red)"></i>已選</span><span><i class="st" style="background:none;box-shadow:inset 0 0 0 1px #57515a"></i>已售</span>${h.n === 9 ? '<span><i class="st v"></i>震動座椅</span>' : ''}<span>♿︎ 輪椅席（${h.desk.size ? '請洽櫃台' : '位置示意'}）</span></div>${h.known ? `<p class="mute fine" style="margin-top:12px">第 1 到 ${h.known} 排依官網 App 截圖排列，座號由右往左；第 ${h.known + 1} 排以後為推估。</p>` : ''}`;
   bookTh = theater(pane.querySelector('.th'), h); bookTh.show(f);
@@ -277,7 +277,15 @@ function seats(pane, f, h) {
   };
   party(); paint();
   const s0 = S.seats[0] || best(h, taken, 1)?.seats[0] || [2, h.line[1][0].c]; look(...s0, !!S.seats.length);
-  const mp = $('#pane .map'); mp.scrollLeft = (mp.scrollWidth - mp.clientWidth) / 2;
+  /* 座位圖預設縮放到看得見整個廳；縮太小時（手機看大廳）提供放大，放大後左右滑動 */
+  const mp = $('#pane .map'), inner = $('#pane .mapin'), zoom = $('#zoom'), cols = h.blk.reduce((a, b) => a + b, 0), aisles = h.blk.length - 1; let big = false;
+  const size = () => {
+    const w = mp.clientWidth; if (!w) return; const full = Math.min(innerWidth < 601 ? 32 : 34, (w - (cols + aisles - 1) * 3 - 2) / (cols + aisles * h.gap));
+    zoom.hidden = full >= 26; const on = big && !zoom.hidden; inner.style.setProperty('--s', (on ? 34 : Math.floor(full * 10) / 10) + 'px'); inner.classList.toggle('tiny', !on && full < 26);
+    zoom.textContent = on ? '看整個廳' : '放大座位圖'; zoom.setAttribute('aria-pressed', on);
+    const at = $('#pane .st[aria-pressed=true]'); mp.scrollLeft = at && on ? at.offsetLeft - mp.offsetLeft - w / 2 + 17 : (mp.scrollWidth - w) / 2;
+  };
+  zoom.onclick = () => { big = !big; size(); }; size(); mapSize?.disconnect(); mapSize = new ResizeObserver(size); mapSize.observe(mp);
 }
 
 function tickets(pane) {

@@ -31,13 +31,15 @@ vec3 scene(vec2 p,float lod){
   vec4 s=slab(q,lod);return mix(c,s.rgb*O,s.a*smoothstep(0.,.15,O));}
 vec3 glass(vec2 p,vec4 g,float lod,float mag){vec2 l=p-g.xy;float r=g.w,d=box(l,g.zw,r);vec2 n=nor(l,g.zw,r);float e=clamp(1.+d/(r*.85),0.,1.),k=(1.-sqrt(1.-e*e*.98))*r*mag;
   return vec3(scene(p-n*k*.85,lod).r,scene(p-n*k,lod).g,scene(p-n*k*1.15,lod).b);}
+/* 亮部壓暗，讓上面的白字在任何畫面都看得清楚 */
+vec3 calm(vec3 c,float m){return c*min(1.,m/max(dot(c,vec3(.3,.59,.11)),.001));}
 float rim(vec2 p,vec4 g){vec2 l=p-g.xy;float d=box(l,g.zw,g.w),f=dot(nor(l,g.zw,g.w),light);return exp(-abs(d+D)/(.8*D))*(.22+.75*pow(max(f,0.),1.5)+.45*pow(max(-f,0.),2.));}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec3 c;
   float dg=box(p-G.xy,G.zw,G.w),dh=box(p-H.xy,H.zw,H.w);
   if(dg<D){
-    vec3 b=glass(p,G,2.6,1.7)*.52+.045;
-    if(dh<D){vec3 t=glass(p,H,1.2,1.5)*.6+.17;b=mix(b,t,smoothstep(D,-D,dh));}
+    vec3 b=calm(glass(p,G,2.6,1.7)*.52+.045,.27);
+    if(dh<D){vec3 t=calm(glass(p,H,1.2,1.5)*.6+.17,.36);b=mix(b,t,smoothstep(D,-D,dh));}
     b+=rim(p,H)*.55*step(dh,D)+rim(p,G)*.8;
     c=mix(scene(p,0.),b,smoothstep(.7*D,-.7*D,dg));
   }else{c=scene(p,0.);c*=1.-.42*exp(-max(dg-2.*D,0.)/(16.*D)); }
