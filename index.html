@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>環球影城改版概念</title>
+<meta name="claude:search" content="電影院網站的非官方改版概念稿。可以瀏覽六天場次、看電影介紹、在影廳座位圖選位並預覽從該座位看到的銀幕，再走完票種、餐飲與示範電子票；另有票價、會員、停車、分級、消息、關於影城與聯絡等頁面。近黑色暗場搭配液態玻璃，懸浮的玻璃螢幕自動輪播電影主視覺並折射畫面，光線隨電影變色。cinema website redesign, seat picker, booking flow prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta property="og:title" content="環球影城改版概念">
+<meta property="og:description" content="非官方的電影院網站改版概念稿，不提供真實訂票。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#program">跳到場次</a>
+<p class="notice">非官方概念設計，不提供真實訂票。<a href="https://www.u-movie.com.tw/cinema/">前往官網</a></p>
+<header>
+  <a class="sign" href="#home" aria-label="環球影城，回首頁"><img src="img/logo.png" width="196" height="84" alt="環球影城 Universal Cinemas"></a>
+  <nav aria-label="主選單"><a class="k" href="#program">場次</a><a href="#films">全部影片</a><a class="k" href="#price">票價</a><a href="#member">會員服務</a><a href="#news">消息</a><a href="#about">關於影城</a><a href="#contact">聯絡我們</a></nav>
+  <button class="font" type="button">字級<b class="fontv">標準</b></button>
+  <button id="menu" type="button" aria-expanded="false" aria-controls="sheet">選單</button>
+</header>
+<div id="sheet" hidden>
+  <div><h2>看電影</h2><a href="#program">場次</a><a href="#soon">即將上映</a><a href="#films">全部影片</a></div>
+  <div><h2>影城服務</h2><a href="#price">票價與餐飲</a><a href="#member">會員服務</a><a href="#points">點數與生日禮</a><a href="#parking">停車與交通</a><a href="#rules">購票須知與分級</a></div>
+  <div><h2>環球影城</h2><a href="#about">關於影城</a><a href="#news">最新消息</a><a href="#news-6266">人才招募</a><a href="#contact">聯絡我們</a><a href="#partners">異業合作</a></div>
+  <button class="font ghost" type="button">字級<b class="fontv">標準</b></button>
+</div>
+
+<main id="home">
+  <section class="hero" aria-label="主打電影">
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div class="slab" id="slab"></div>
+    <div class="reel" id="reel" role="group" aria-label="切換主打電影"></div>
+    <div class="herotext">
+      <div class="herot"><h1 id="ht"></h1><p id="hl"></p><p class="mute" id="hm"></p></div>
+      <div class="herob"><a class="btn" id="hb" href="#">選場次</a><a class="ghost" id="hy" href="#">看預告</a><button type="button" class="ghost" id="hp" aria-label="暫停輪播"></button></div>
+    </div>
+  </section>
+
+  <section class="band" id="program">
+    <div class="head"><h2>場次</h2><p class="mute">13 座影廳同一票價。點時間直接選位。</p></div>
+    <div class="dates scroll" id="dates" role="group" aria-label="選擇日期"></div>
+    <div id="list"></div>
+  </section>
+
+  <section class="band" id="soon">
+    <div class="head"><h2>即將上映</h2><a class="more" href="#films">全部影片</a><div class="arrows"><button type="button" id="sp" aria-label="往前">←</button><button type="button" id="sn" aria-label="往後">→</button></div></div>
+    <div class="strip" id="strip" tabindex="0" aria-label="即將上映的電影"></div>
+  </section>
+
+  <section class="band" id="halls">
+    <div class="head"><h2>十三座影廳，三種大小</h2><p class="mute">每一點是一張座椅，三張圖用同一比例。<a href="#about">關於影城</a></p></div>
+    <div class="plans" id="plans"></div>
+  </section>
+
+  <section class="band" id="latest">
+    <div class="head"><h2>消息</h2><a class="more" href="#news">全部消息</a></div>
+    <div id="newsl"></div>
+  </section>
+</main>
+
+<main id="film" hidden></main>
+<main id="book" hidden></main>
+<main id="page" hidden></main>
+
+<footer>
+  <section class="fc"><h2>聯絡我們</h2><div class="cts" id="fct"></div></section>
+  <nav aria-label="網站索引">
+    <div><h3>看電影</h3><a href="#program">場次</a><a href="#soon">即將上映</a><a href="#films">全部影片</a><a href="https://booking.u-movie.com.tw/">官網線上訂票</a></div>
+    <div><h3>影城服務</h3><a href="#price">票價與餐飲</a><a href="#member">會員服務</a><a href="#points">點數與生日禮</a><a href="#parking">停車與交通</a><a href="#rules">購票須知與分級</a></div>
+    <div><h3>環球影城</h3><a href="#about">關於影城</a><a href="#news">最新消息</a><a href="#news-6266">人才招募</a><a href="#contact">聯絡我們</a><a href="#partners">異業合作</a><a href="https://www.facebook.com/U.CINEMAS/">Facebook</a></div>
+  </nav>
+  <div class="mute fine"><p>這是作品集用的非官方概念稿，與環球影城無關。片單、場次、票價、餐飲與影城資訊取自官網，擷取於 2026 年 12 月 24 日。</p><p>座位排列、已售座位與銀幕視角為示意。電影素材版權屬各片商所有。</p></div>
+</footer>
+<div id="intro" hidden><button type="button">略過</button></div>
+<script src="data.js"></script>
+<script src="stills.js"></script>
+<script src="pages.js"></script>
+<script src="stage.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
