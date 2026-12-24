@@ -240,6 +240,7 @@ function book() {
   if (S.step === 1) seats(pane, f, h);
   if (S.step === 2) tickets(pane);
   if (S.step === 3) food(pane);
+  document.body.classList.toggle('ordering', S.step < 4);
   if (S.step === 4) { done(pane, f); $$('.steps button').forEach((b, i) => b.disabled = i !== 4); store.set('book', S); } else summary();
 }
 
@@ -322,7 +323,7 @@ function route(first) {
   const k = location.hash.slice(1), f = k.startsWith('film-') && film(k.slice(5)), pg = ALIAS[k] || k, v = f ? 'film' : k === 'book' ? 'book' : k === 'films' || PAGES[pg] ? 'page' : 'home';
   ['home', 'film', 'book', 'page'].forEach(x => $('#' + x).hidden = x !== v); sheet(false);
   $$('header nav a').forEach(a => { const h = a.hash.slice(1), on = h === pg || h === PAGES[pg]?.up || (h === 'member' && pg === 'points'); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  if (v !== 'book') { bookTh?.stop(); bookTh = null; }
+  if (v !== 'book') { bookTh?.stop(); bookTh = null; document.body.classList.remove('ordering'); }
   if (v === 'film') { filmPage(f, date); scrollTo(0, 0); }
   if (v === 'book') { book(); scrollTo(0, 0); }
   if (v === 'page') {
