@@ -8,23 +8,32 @@ const nt = n => 'NT$' + n.toLocaleString('en-US');
 const DATES = [['12/25', '週五'], ['12/26', '週六'], ['12/27', '週日'], ['12/28', '週一'], ['12/29', '週二'], ['12/30', '週三'], ['12/31', '週四']];
 const day = d => d + ' ' + DATES.find(x => x[0] === d)[1];
 
-/* 影廳：席數與類型取自官網；排列為示意，但總數相符。每廳中央有一條走道，座位分左右兩區 */
+/* 影廳：席數與類型取自官網。
+   第 1 廳的第 1 到 8 排依官網 App 截圖：左 4、中 12、右 4，第 5、6 排間有橫走道，第 6、7 排只有中區，座號由右往左；第 9 排以後截圖看不到，依 238 席推估。
+   無障礙座位 1 排 18、20 號依官網，截圖中不開放線上選位，也不計入 238 席。
+   其他影廳沒有公開座位圖，排列為示意，總數相符，中央一條走道。 */
 const TYPES = {
   big: { n: '大銀幕影廳', w: 15, pitch: 1.15, d: '四座，212 到 258 席。Harkness 大型銀幕與 Dolby 7.1 聲道，第 9 廳第 6、7 排有震動座椅。' },
   biz: { n: '商務影廳', w: 9, pitch: 1.5, d: '五座，62 到 71 席。進口沙發座椅，排距加大。' },
   art: { n: '精緻藝術影廳', w: 7, pitch: 1.2, d: '四座，39 到 59 席。放映藝術、獨立製片與得獎影片。' }
 };
-const HALLS = { // 類型、首排 [左, 右]、其餘每排 [左, 右]、其餘排數
-  1: ['big', [9, 9], [10, 10], 11], 7: ['big', [9, 9], [10, 10], 12], 9: ['big', [6, 6], [10, 10], 10], 10: ['big', [6, 6], [10, 10], 10],
-  2: ['biz', [5, 6], [6, 6], 5], 3: ['biz', [5, 6], [6, 6], 5], 5: ['biz', [5, 5], [5, 6], 5], 6: ['biz', [5, 5], [5, 6], 5], 8: ['biz', [3, 4], [5, 6], 5],
-  11: ['art', [3, 4], [4, 4], 5], 12: ['art', [3, 4], [4, 4], 4], 13: ['art', [4, 5], [5, 5], 5], 15: ['art', [4, 5], [4, 5], 5]
+const std = (type, front, blk, more) => ({ type, rows: [front, ...Array(more).fill(blk)], gap: 1.8 }); // 首排與其餘每排的 [左, 右] 席數
+const HALLS = {
+  1: { type: 'big', rows: [...Array(5).fill([4, 12, 4]), [0, 12, 0], [0, 12, 0], ...Array(5).fill([4, 12, 4]), [2, 12, 2]], gap: 1.1, cross: 5, rtl: true, desk: ['1-18', '1-20'], known: 8 },
+  7: std('big', [9, 9], [10, 10], 12), 9: std('big', [6, 6], [10, 10], 10), 10: std('big', [6, 6], [10, 10], 10),
+  2: std('biz', [5, 6], [6, 6], 5), 3: std('biz', [5, 6], [6, 6], 5), 5: std('biz', [5, 5], [5, 6], 5), 6: std('biz', [5, 5], [5, 6], 5), 8: std('biz', [3, 4], [5, 6], 5),
+  11: std('art', [3, 4], [4, 4], 5), 12: std('art', [3, 4], [4, 4], 4), 13: std('art', [4, 5], [5, 5], 5), 15: std('art', [4, 5], [4, 5], 5)
 };
-const AISLE = 1.8; // 走道寬，以座位寬計
-const hall = n => { const [type, front, blk, more] = HALLS[n], cols = blk[0] + blk[1]; return { n, type, front, blk, cols, rows: more + 1, total: front[0] + front[1] + cols * more, wide: cols + AISLE, mid: (cols + AISLE + 1) / 2, T: TYPES[type] }; };
-const blocks = (h, r) => r === 1 ? h.front : h.blk;
-const inRow = (h, r) => blocks(h, r)[0] + blocks(h, r)[1];
-/* 座位的實際橫向位置：兩區都靠走道對齊，右區往右讓出走道 */
-const colAt = (h, r, c) => { const l = blocks(h, r)[0]; return c <= l ? h.blk[0] - l + c : h.blk[0] + AISLE + c - l; };
+/* 展開成座位表：line[排-1] 由左到右，每席有座號 c、橫向位置 x（以座位寬計）、分區 b。左區靠右、右區靠左，都貼著走道 */
+const hall = n => {
+  const H = HALLS[n], desk = new Set(H.desk), blk = H.rows[0].map((_, i) => Math.max(...H.rows.map(w => w[i]))), last = blk.length - 1;
+  const base = blk.map((_, i) => blk.slice(0, i).reduce((a, b) => a + b, 0) + i * H.gap), wide = base[last] + blk[last], sum = w => w.reduce((a, b) => a + b, 0);
+  const line = H.rows.map(w => { const all = sum(w); let k = 0; return w.flatMap((m, b) => Array.from({ length: m }, (_, i) => { k++; return { c: H.rtl ? all + 1 - k : k, x: base[b] + (b === 0 ? blk[0] - m : b === last ? 0 : (blk[b] - m) / 2) + i + 1, b }; })); });
+  return { ...H, n, desk, blk, base, wide, mid: (wide + 1) / 2, line, count: H.rows.length, total: sum(H.rows.map(sum)) - desk.size, T: TYPES[H.type] };
+};
+const seatAt = (h, r, c) => h.line[r - 1].find(s => s.c === c);
+const colAt = (h, r, c) => seatAt(h, r, c).x;
+const depth = (h, r) => r - 1 + (h.cross && r > h.cross ? 1 : 0); // 橫走道佔一排的深度
 
 /* ---------- 放映廳 3D：從指定座位的實際幾何位置看銀幕 ---------- */
 const U = 100;
@@ -33,20 +42,25 @@ const screenArt = f => f.still ? `<img src="${pic(f)}" alt="" style="object-posi
 
 function theater(el, h) {
   const T = h.T, W = T.w, H = W / 2.35, rise = .32, z0 = 4 + W * .25, yF = H / 2 + 1;
-  const rowW = h.wide * .6 + 1.2, X = p => (p - h.mid) * .6, z = r => z0 + (r - 1) * T.pitch, fl = r => yF - (r - 1) * rise;
+  const rowW = h.wide * .6 + 1.2, X = p => (p - h.mid) * .6, z = r => z0 + depth(h, r) * T.pitch, fl = r => yF - depth(h, r) * rise;
   const px = n => (n * U).toFixed(1) + 'px';
-  const deep = z(h.rows) + 4, side = Math.max(rowW, W) / 2 + 1;
+  const deep = z(h.count) + 4, side = Math.max(rowW, W) / 2 + 1;
   let rows = '';
-  for (let r = 1; r <= h.rows; r++) {
-    const [a, b] = blocks(h, r), strip = (from, n) => `<div class="seats" data-r="${r}" style="width:${px(n * .6)};height:100px;transform:translate3d(${px(X(from - .5))},${px(fl(r) - 1)},${px(z(r))})"></div>`;
-    rows += `<div class="tread" data-r="${r}" style="width:${px(AISLE * .6)};height:${px(T.pitch)};transform:translate3d(${px(X(h.blk[0] + .5))},${px(fl(r))},${px(z(r) - T.pitch / 2)}) rotateX(90deg)"></div>` + strip(colAt(h, r, 1), a) + strip(colAt(h, r, a + 1), b);
-  }
+  const tread = (r, x, w, dz = 0) => `<div class="tread" data-r="${r}" style="width:${px(w)};height:${px(T.pitch)};transform:translate3d(${px(x)},${px(fl(r) - dz * rise)},${px(z(r) + (dz - .5) * T.pitch)}) rotateX(90deg)"></div>`;
+  h.line.forEach((seats, i) => {
+    const r = i + 1;
+    h.blk.forEach((m, b) => {
+      if (b) rows += tread(r, X(h.base[b] - h.gap + .5), h.gap * .6);
+      const own = seats.filter(s => s.b === b); if (own.length) rows += `<div class="seats" data-r="${r}" style="width:${px(own.length * .6)};height:100px;transform:translate3d(${px(X(own[0].x - .5))},${px(fl(r) - 1)},${px(z(r))})"></div>`;
+    });
+    if (r === h.cross) rows += tread(r, -h.wide * .3, h.wide * .6, 1);
+  });
   el.innerHTML = `<div class="lens"><div class="world">
     <div class="wall" style="width:${px(deep)};height:${px(H + 4)};transform:translate3d(${px(-side)},${px(-H / 2 - 2.5)},0) rotateY(-90deg)"></div>
     <div class="wall" style="width:${px(deep)};height:${px(H + 4)};transform:translate3d(${px(side)},${px(-H / 2 - 2.5)},0) rotateY(-90deg)"></div>
     <div class="floor" style="width:${px(side * 2)};height:${px(z0)};transform:translate3d(${px(-side)},${px(yF)},0) rotateX(90deg)"></div>
     <div class="scr" style="width:${px(W)};height:${px(H)};transform:translate3d(${px(-W / 2)},${px(-H / 2)},0)"></div>${rows}</div></div>`;
-  const lens = el.firstChild, world = lens.firstChild; let seat = [Math.ceil(h.rows * .7), h.blk[0]];
+  const lens = el.firstChild, world = lens.firstChild; let seat = [2, h.line[1][0].c];
   world.style.transition = 'none';
   const aim = () => {
     const [r, c] = seat, w = el.clientWidth; if (!w) return;
@@ -117,11 +131,11 @@ const slide = n => $('#strip').scrollBy({ left: n * $('#strip').clientWidth * .7
 $('#sp').onclick = () => slide(-1); $('#sn').onclick = () => slide(1);
 
 function plan(h) {
-  const W = h.wide + 1, H = h.rows + 2.4; let s = `<path d="M.8 .5Q${W / 2} -.1 ${W - .8} .5" fill="none" stroke="#efebe4" stroke-width=".16"/>`;
-  for (let r = 1; r <= h.rows; r++) for (let c = 1; c <= inRow(h, r); c++) s += `<circle cx="${colAt(h, r, c)}" cy="${r + 1.4}" r=".3"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" fill="#8d868f" role="img" aria-label="第 ${h.n} 廳座位示意，${h.total} 席">${s}</svg>`;
+  const W = h.wide + 1, H = depth(h, h.count) + 3.4; let s = `<path d="M.8 .5Q${W / 2} -.1 ${W - .8} .5" fill="none" stroke="#efebe4" stroke-width=".16"/>`;
+  h.line.forEach((row, i) => row.forEach(p => s += `<circle cx="${+p.x.toFixed(2)}" cy="${depth(h, i + 1) + 2.4}" r="${h.desk.has(`${i + 1}-${p.c}`) ? '.24" fill="none" stroke="#8d868f" stroke-width=".12' : '.3'}"/>`));
+  return `<svg viewBox="0 0 ${W} ${H}" fill="#8d868f" role="img" aria-label="第 ${h.n} 廳座位圖，${h.total} 席">${s}</svg>`;
 }
-$('#plans').innerHTML = [1, 2, 11].map(n => { const h = hall(n); return `<article>${plan(h)}<h3>${h.T.n}</h3><p>${h.T.d}</p><p class="mute">圖為第 ${n} 廳，${h.total} 席</p></article>`; }).join('');
+$('#plans').innerHTML = [1, 2, 11].map(n => { const h = hall(n); return `<article>${plan(h)}<h3>${h.T.n}</h3><p>${h.T.d}</p><p class="mute">圖為第 ${n} 廳，${h.total} 席。${h.known ? `前 ${h.known} 排依官網截圖，後面為推估，空心圓是無障礙座位` : '排列為示意'}</p></article>`; }).join('');
 
 $('#newsl').innerHTML = NEWS.slice(0, 5).map(newsRow).join('');
 $('#fct').innerHTML = CONTACTS.join('');
@@ -129,7 +143,7 @@ $('#fct').innerHTML = CONTACTS.join('');
 /* ---------- 電影頁 ---------- */
 function filmPage(f, d) {
   const ds = DATES.filter(x => f.days[x[0]]); d = f.days[d] ? d : ds[0]?.[0]; amb(f);
-  const groups = d ? Object.entries(TYPES).map(([k, T]) => [T, f.days[d].filter(s => HALLS[s[1]][0] === k)]).filter(g => g[1].length) : [];
+  const groups = d ? Object.entries(TYPES).map(([k, T]) => [T, f.days[d].filter(s => HALLS[s[1]].type === k)]).filter(g => g[1].length) : [];
   const facts = [['分級', f.g || '官網未標示'], ['片長', f.m && `${f.m} 分鐘`], ['語言', f.lang], ['上映', f.rel], ['導演', f.dir], ['演出', f.cast]].filter(x => x[1]);
   $('#film').innerHTML = `<div class="fhero ${f.still ? '' : 'bl'}"><img src="${pic(f)}" alt="" style="object-position:${f.pos ? f.pos.replace(/ (\d+)/, (_, y) => ' ' + Math.max(0, y - 30)) : '50% 30%'}"></div>
   <section class="band finfo"><img src="img/${f.p}" alt="${f.t} 海報"><div class="txt"><h1 tabindex="-1">${f.t}</h1><p class="mute">${f.e}</p>${f.line ? `<p class="lead">${f.line}</p>` : ''}<p>${f.story}</p><div class="herob"><a class="ghost" href="https://www.youtube.com/watch?v=${f.yt}">看預告</a>${f.gift ? '<a class="ghost" href="#news-6437">購票贈禮</a>' : ''}</div></div>
@@ -165,23 +179,23 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go]'
 function sold(s) {
   const h = hall(s.h), out = new Set(); let x = 7; for (const c of s.f + s.d + s.t + s.h) x = (x * 31 + c.charCodeAt(0)) >>> 0;
   const rnd = () => (x = (x * 1664525 + 1013904223) >>> 0) / 4294967296, fill = .12 + rnd() * .4;
-  for (let r = 1; r <= h.rows; r++) for (const [from, to] of [[1, blocks(h, r)[0]], [blocks(h, r)[0] + 1, inRow(h, r)]]) for (let c = from; c <= to; c += 2) {
-    const near = 1.5 - Math.abs(r / h.rows - .68) * 1.7 - Math.abs(colAt(h, r, c) - h.mid) / h.wide * .9;
-    if (r > 1 && rnd() < fill * near) { out.add(r + '-' + c); if (c < to) out.add(r + '-' + (c + 1)); }
-  }
+  h.line.forEach((row, i) => h.blk.forEach((_, b) => { const own = row.filter(p => p.b === b), r = i + 1;
+    for (let k = 0; k < own.length; k += 2) {
+      const near = 1.5 - Math.abs(r / h.count - .68) * 1.7 - Math.abs(own[k].x - h.mid) / h.wide * .9;
+      if (r > 1 && rnd() < fill * near) own.slice(k, k + 2).forEach(p => out.add(r + '-' + p.c));
+    } }));
   return out;
 }
-/* 一般人會想要的座位：中後排、置中、相連；人數超過單側座位才跨走道 */
+/* 一般人會想要的座位：中後排、置中、相連；人數超過一區才跨走道 */
 function best(h, taken, n) {
   let top = null;
-  for (let r = 2; r <= h.rows; r++) for (let c = 1; c + n - 1 <= inRow(h, r); c++) {
-    const run = Array.from({ length: n }, (_, i) => c + i);
-    if (run.some(k => taken.has(r + '-' + k))) continue;
-    const l = blocks(h, r)[0], split = c <= l && c + n - 1 > l;
-    const score = Math.abs(r - h.rows * .68) * 1.6 + Math.abs((colAt(h, r, c) + colAt(h, r, c + n - 1)) / 2 - h.mid) + (split ? 30 : 0);
-    if (!top || score < top[0]) top = [score, r, run];
-  }
-  return top && top[2].map(c => [top[1], c]);
+  h.line.forEach((row, i) => { if (i) for (let k = 0; k + n <= row.length; k++) {
+    const run = row.slice(k, k + n), split = run[0].b !== run[n - 1].b;
+    if (run.some(p => taken.has(`${i + 1}-${p.c}`))) continue;
+    const score = Math.abs(i + 1 - h.count * .68) * 1.6 + Math.abs((run[0].x + run[n - 1].x) / 2 - h.mid) + (split ? 30 : 0);
+    if (!top || score < top.score) top = { score, split, seats: run.map(p => [i + 1, p.c]) };
+  } });
+  return top;
 }
 /* 票價取自官網 2D 票價欄；片長 2 小時 30 分以上加 10 元，3 小時以上加 20 元 */
 function prices(s) {
@@ -231,34 +245,38 @@ function book() {
 
 function seats(pane, f, h) {
   const taken = sold(S), vib = r => h.n === 9 && (r === 6 || r === 7);
-  let m = '';
-  for (let r = 1; r <= h.rows; r++) {
-    const n = inRow(h, r), [a, b] = blocks(h, r), blank = k => '<span class="sp"></span>'.repeat(k); m += `<div class="sr">${blank(h.blk[0] - a)}`;
-    for (let c = 1; c <= n; c++) { const w = r === 1 && c > n - 2, off = taken.has(r + '-' + c); m += `<button type="button" class="st${vib(r) ? ' v' : ''}${w ? ' w' : ''}" data-s="${r}-${c}" aria-label="${r} 排 ${c} 號${w ? '，輪椅席' : ''}${vib(r) ? '，震動座椅' : ''}${off ? '，已售' : ''}" aria-pressed="false" ${off ? 'disabled' : ''}>${c}</button>${c === a ? `<i>${r}</i>` : ''}`; }
-    m += `${blank(h.blk[1] - b)}</div>`;
-  }
+  S.seats = S.seats.filter(([r, c]) => h.line[r - 1] && seatAt(h, r, c) && !h.desk.has(`${r}-${c}`) && !taken.has(`${r}-${c}`));
+  const blank = k => '<span class="sp"></span>'.repeat(k);
+  const btn = (r, c) => {
+    const id = `${r}-${c}`, desk = h.desk.has(id), w = desk || (!h.desk.size && r === 1 && c > h.line[0].length - 2), off = desk || taken.has(id);
+    return `<button type="button" class="st${vib(r) ? ' v' : ''}${w ? ' w' : ''}" data-s="${id}" aria-label="${r} 排 ${c} 號${w ? '，輪椅席' : ''}${vib(r) ? '，震動座椅' : ''}${desk ? '，請洽櫃台' : off ? '，已售' : ''}" aria-pressed="false" ${off ? 'disabled' : ''}>${c}</button>`;
+  };
+  const m = h.line.map((row, i) => `<div class="sr">${h.blk.map((full, b) => { const own = row.filter(p => p.b === b), gap = full - own.length, left = b === 0 ? gap : b === h.blk.length - 1 ? 0 : gap >> 1;
+    return `${b ? `<i>${i + 1}</i>` : ''}${blank(left)}${own.map(p => btn(i + 1, p.c)).join('')}${blank(gap - left)}`; }).join('')}</div>${i + 1 === h.cross ? '<div class="xa">走道</div>' : ''}`).join('');
   pane.innerHTML = `<div class="view"><div class="th"></div><p><span id="vt" aria-live="polite"></span><span class="mute">示意視角</span></p></div>
   <div class="pick"><h1 tabindex="-1" style="font-size:1.6rem;margin-right:auto">第 ${h.n} 廳，${h.total} 席</h1><span id="party"></span><button type="button" class="ghost" id="auto">幫我挑</button></div><p class="msg" id="msg" role="status"></p>
-  <div class="map"><div class="mapin"><div class="sl">銀幕</div>${m}</div></div>
-  <div class="key"><span><i class="st"></i>可選</span><span><i class="st" style="background:var(--red)"></i>已選</span><span><i class="st" style="background:none;box-shadow:inset 0 0 0 1px #57515a"></i>已售</span>${h.n === 9 ? '<span><i class="st v"></i>震動座椅</span>' : ''}<span>♿︎ 輪椅席（位置示意）</span></div>`;
+  <div class="map"><div class="mapin" style="--g:${h.gap}"><div class="sl">銀幕</div>${m}</div></div>
+  <div class="key"><span><i class="st"></i>可選</span><span><i class="st" style="background:var(--red)"></i>已選</span><span><i class="st" style="background:none;box-shadow:inset 0 0 0 1px #57515a"></i>已售</span>${h.n === 9 ? '<span><i class="st v"></i>震動座椅</span>' : ''}<span>♿︎ 輪椅席（${h.desk.size ? '請洽櫃台' : '位置示意'}）</span></div>${h.known ? `<p class="mute fine" style="margin-top:12px">第 1 到 ${h.known} 排依官網 App 截圖排列，座號由右往左；第 ${h.known + 1} 排以後為推估。</p>` : ''}`;
   bookTh = theater(pane.querySelector('.th'), h); bookTh.show(f);
   const look = (r, c, mine) => { const v = bookTh.seat(r, c); $('#vt').textContent = `${mine ? '' : '預覽 '}${r} 排 ${c} 號，離銀幕約 ${Math.round(v.d)} 公尺`; };
   const paint = () => { const on = new Set(S.seats.map(x => x.join('-'))); $$('#pane .map .st').forEach(b => b.setAttribute('aria-pressed', on.has(b.dataset.s))); summary(); };
   const party = () => { $('#party').innerHTML = stepper('n', S.n, 1, MAX, '人數').replace('</output>', ' 位</output>'); };
   const msg = t => $('#msg').textContent = t;
   $('#party').onclick = e => { const b = e.target.closest('button'); if (b) { S.n += +b.dataset.v; party(); store.set('book', S); } };
-  $('#auto').onclick = () => { const p = best(h, taken, S.n); if (!p) return msg(`這場沒有 ${S.n} 個相連的座位，可以減少人數或自己分開選。`); S.seats = p; S.tk = {}; const l = blocks(h, p[0][0])[0]; msg(p[0][1] <= l && p[p.length - 1][1] > l ? '單側坐不下，這幾個座位隔著中央走道。' : ''); paint(); look(...p[Math.floor((p.length - 1) / 2)], true); };
+  $('#auto').onclick = () => { const p = best(h, taken, S.n); if (!p) return msg(`這場沒有 ${S.n} 個相連的座位，可以減少人數或自己分開選。`); S.seats = p.seats; S.tk = {}; msg(p.split ? '同一區坐不下，這幾個座位隔著走道。' : ''); paint(); look(...p.seats[(n => (n - 1) >> 1)(p.seats.length)], true); };
   $('#pane .mapin').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const [r, c] = b.dataset.s.split('-').map(Number), i = S.seats.findIndex(x => x[0] === r && x[1] === c);
     if (i >= 0) S.seats.splice(i, 1); else if (S.seats.length >= MAX) return msg(`一次最多選 ${MAX} 個座位。`); else S.seats.push([r, c]);
     S.tk = {}; if (S.seats.length > S.n) { S.n = S.seats.length; party(); } msg(''); paint(); look(r, c, i < 0);
   };
   $('#pane .mapin').onkeydown = e => {
-    const mv = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key], b = e.target.closest('.st'); if (!mv || !b) return; e.preventDefault();
-    let [r, c] = b.dataset.s.split('-').map(Number), t; do { r += mv[0]; c += mv[1]; t = $(`#pane [data-s="${r}-${c}"]`); } while (t && t.disabled); t?.focus();
+    const go = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key], b = e.target.closest('.st'); if (!go || !b) return; e.preventDefault();
+    let [r, c] = b.dataset.s.split('-').map(Number), i = r - 1, k = h.line[i].findIndex(p => p.c === c), t; const x = h.line[i][k].x;
+    do { i += go[0]; const row = h.line[i]; if (!row) return; k = go[0] ? row.reduce((a, p, j) => Math.abs(p.x - x) < Math.abs(row[a].x - x) ? j : a, 0) : k + go[1]; if (!row[k]) return; t = $(`#pane [data-s="${i + 1}-${row[k].c}"]`); } while (t.disabled);
+    t.focus();
   };
   party(); paint();
-  const s0 = S.seats[0] || best(h, taken, 1)?.[0] || [2, 1]; look(...s0, !!S.seats.length);
+  const s0 = S.seats[0] || best(h, taken, 1)?.seats[0] || [2, h.line[1][0].c]; look(...s0, !!S.seats.length);
   const mp = $('#pane .map'); mp.scrollLeft = (mp.scrollWidth - mp.clientWidth) / 2;
 }
 
